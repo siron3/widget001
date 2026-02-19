@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weekly Tasks</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f7f7f5;
+    --surface-hover: #efefed;
+    --text-primary: #37352f;
+    --text-secondary: #787774;
+    --text-tertiary: #b4b4b0;
+    --accent: #2eaadc;
+    --accent-soft: rgba(46,170,220,0.08);
+    --accent-hover: rgba(46,170,220,0.15);
+    --border: #e9e9e7;
+    --check-done: #2eaadc;
+    --today-bg: rgba(46,170,220,0.06);
+    --today-border: rgba(46,170,220,0.25);
+    --radius: 8px;
+    --drag-highlight: rgba(46,170,220,0.10);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text-primary);
+    min-height: 100vh;
+    padding: 24px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .widget { max-width: 880px; margin: 0 auto; }
+
+  /* ── Header ── */
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 20px; padding: 0 4px;
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; }
+  .header-title { font-size: 14px; font-weight: 600; color: var(--text-primary); letter-spacing: -0.01em; }
+  .week-label { font-size: 13px; color: var(--text-secondary); font-weight: 400; }
+  .nav-buttons { display: flex; align-items: center; gap: 2px; }
+
+  .nav-btn {
+    width: 28px; height: 28px; border: none; background: transparent;
+    border-radius: 6px; cursor: pointer; display: flex; align-items: center;
+    justify-content: center; color: var(--text-secondary); transition: all 0.15s ease;
+  }
+  .nav-btn:hover { background: var(--surface); color: var(--text-primary); }
+  .nav-btn svg { width: 16px; height: 16px; }
+
+  .today-btn {
+    font-size: 12px; font-weight: 500; padding: 4px 10px;
+    border: 1px solid var(--border); background: var(--bg); border-radius: 6px;
+    cursor: pointer; color: var(--text-secondary); transition: all 0.15s ease; margin-right: 4px;
+  }
+  .today-btn:hover { background: var(--surface); color: var(--text-primary); }
+
+  /* ── Week Grid ── */
+  .week-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+  .weekend-row {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .weekend-row .day-column {
+    min-height: 180px;
+  }
+
+  /* ── Day Column ── */
+  .day-column {
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+    overflow: hidden; transition: border-color 0.2s ease, background 0.2s ease;
+    min-height: 280px; display: flex; flex-direction: column;
+  }
+  .day-column:hover { border-color: #d4d4d1; }
+  .day-column.is-today { background: var(--today-bg); border-color: var(--today-border); }
+  .day-column.drag-over {
+    background: var(--drag-highlight);
+    border-color: var(--accent);
+    border-style: dashed;
+  }
+
+  .day-header {
+    padding: 10px 10px 8px; text-align: center;
+    border-bottom: 1px solid var(--border); position: relative;
+  }
+  .day-column.is-today .day-header { border-bottom-color: var(--today-border); }
+  .day-name {
+    font-size: 11px; font-weight: 500; color: var(--text-tertiary);
+    text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px;
+  }
+  .day-column.is-today .day-name { color: var(--accent); }
+  .day-number { font-size: 20px; font-weight: 600; color: var(--text-primary); line-height: 1.2; }
+  .day-column.is-today .day-number { color: var(--accent); }
+  .day-column.is-weekend .day-name { color: #d9a8a0; }
+  .day-column.is-weekend .day-number { color: #c4756a; }
+  .day-column.is-holiday .day-name { color: #d9a8a0; }
+  .day-column.is-holiday .day-number { color: #c4756a; }
+  .day-column.is-today.is-holiday .day-name,
+  .day-column.is-today.is-holiday .day-number { color: var(--accent); }
+
+  .holiday-label {
+    font-size: 9px;
+    color: #c4756a;
+    font-weight: 400;
+    margin-top: 2px;
+    line-height: 1.2;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  /* ── Task List ── */
+  .task-list { padding: 6px; flex: 1; display: flex; flex-direction: column; gap: 1px; min-height: 40px; }
+
+  .task-item {
+    display: flex; align-items: flex-start; gap: 5px; padding: 5px 4px;
+    border-radius: 4px; transition: background 0.1s ease, opacity 0.15s ease;
+    cursor: default; animation: taskIn 0.2s ease; user-select: none;
+  }
+  @keyframes taskIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .task-item:hover { background: var(--surface-hover); }
+  .task-item.dragging { opacity: 0.35; }
+  .task-item.drop-above { box-shadow: 0 -2px 0 0 var(--accent); }
+  .task-item.drop-below { box-shadow: 0 2px 0 0 var(--accent); }
+
+  /* ── Drag Handle ── */
+  .drag-handle {
+    width: 12px; min-width: 12px; height: 16px; display: flex; align-items: center;
+    justify-content: center; cursor: grab; color: var(--text-tertiary);
+    opacity: 0; transition: opacity 0.1s ease; margin-top: 1px;
+  }
+  .drag-handle:active { cursor: grabbing; }
+  .task-item:hover .drag-handle { opacity: 0.5; }
+  .drag-handle svg { width: 8px; height: 12px; }
+
+  .task-checkbox {
+    width: 16px; height: 16px; min-width: 16px;
+    border: 1.5px solid var(--text-tertiary); border-radius: 3px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s ease; margin-top: 1px; background: var(--bg);
+  }
+  .task-checkbox:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .task-checkbox.checked { background: var(--check-done); border-color: var(--check-done); }
+  .task-checkbox.checked svg { opacity: 1; }
+  .task-checkbox svg { width: 10px; height: 10px; opacity: 0; color: white; transition: opacity 0.15s ease; }
+
+  .task-text {
+    font-size: 12px; line-height: 1.5; color: var(--text-primary);
+    flex: 1; word-break: break-word; outline: none;
+  }
+  .task-text.done { text-decoration: line-through; color: var(--text-tertiary); }
+
+  .task-delete {
+    width: 18px; height: 18px; min-width: 18px; border: none; background: transparent;
+    cursor: pointer; border-radius: 3px; display: flex; align-items: center;
+    justify-content: center; opacity: 0; transition: all 0.1s ease;
+    color: var(--text-tertiary); margin-top: 1px;
+  }
+  .task-item:hover .task-delete { opacity: 1; }
+  .task-delete:hover { background: #fde8e8; color: #e55050; }
+  .task-delete svg { width: 12px; height: 12px; }
+
+  /* ── Add Task ── */
+  .add-task-btn {
+    display: flex; align-items: center; gap: 6px; padding: 5px 4px;
+    border: none; background: transparent; cursor: pointer; border-radius: 4px;
+    color: var(--text-tertiary); font-size: 12px; font-family: inherit;
+    transition: all 0.15s ease; width: 100%; text-align: left; margin-top: auto;
+  }
+  .add-task-btn:hover { background: var(--surface-hover); color: var(--text-secondary); }
+  .add-task-btn svg { width: 14px; height: 14px; }
+
+  /* ── Progress ── */
+  .footer { margin-top: 12px; padding: 0 4px; display: flex; align-items: center; gap: 12px; }
+  .progress-bar { flex: 1; height: 3px; background: var(--surface); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.4s cubic-bezier(0.4,0,0.2,1); }
+  .progress-text { font-size: 11px; color: var(--text-tertiary); font-weight: 500; white-space: nowrap; }
+
+  /* ── Responsive ── */
+  @media (max-width: 768px) {
+    body { padding: 12px; }
+    .week-grid {
+      grid-template-columns: repeat(5, minmax(100px, 1fr));
+      overflow-x: auto; -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin; padding-bottom: 4px;
+    }
+    .weekend-row {
+      grid-template-columns: repeat(2, minmax(140px, 1fr));
+      overflow-x: auto; -webkit-overflow-scrolling: touch;
+    }
+    .day-column { min-height: 220px; }
+    .weekend-row .day-column { min-height: 180px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="widget" id="app">
+  <div class="header">
+    <div class="header-left">
+      <div class="header-title">📋 Weekly Tasks</div>
+      <div class="week-label" id="weekLabel"></div>
+    </div>
+    <div class="nav-buttons">
+      <button class="today-btn" onclick="goToday()">Today</button>
+      <button class="nav-btn" onclick="navigate(-1)" title="前の週">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <button class="nav-btn" onclick="navigate(1)" title="次の週">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="week-grid" id="weekGrid"></div>
+  <div class="weekend-row" id="weekendGrid"></div>
+  <div class="footer">
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-text" id="progressText"></div>
+  </div>
+</div>
+
+<script>
+const DAY_NAMES_JP = ['日','月','火','水','木','金','土'];
+const MONTHS_EN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+// ── Japanese Holidays ──
+function nthWeekday(year, month, weekday, n) {
+  // nth weekday of month (1-indexed). weekday: 0=Sun,1=Mon...
+  const first = new Date(year, month - 1, 1);
+  let d = ((weekday - first.getDay()) + 7) % 7 + 1;
+  d += (n - 1) * 7;
+  return new Date(year, month - 1, d);
+}
+
+function vernalEquinox(y) {
+  // Approximate vernal equinox for Japan
+  if (y <= 1947) return null;
+  let d;
+  if (y <= 1979) d = Math.floor(20.8357 + 0.242194 * (y - 1980) - Math.floor((y - 1983) / 4));
+  else if (y <= 2099) d = Math.floor(20.8431 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4));
+  else d = Math.floor(21.851 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4));
+  return new Date(y, 2, d);
+}
+
+function autumnalEquinox(y) {
+  if (y <= 1947) return null;
+  let d;
+  if (y <= 1979) d = Math.floor(23.2588 + 0.242194 * (y - 1980) - Math.floor((y - 1983) / 4));
+  else if (y <= 2099) d = Math.floor(23.2488 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4));
+  else d = Math.floor(24.2488 + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4));
+  return new Date(y, 8, d);
+}
+
+function getJapaneseHolidays(year) {
+  const holidays = {};
+  const addH = (m, d, name) => {
+    const key = `${year}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    holidays[key] = name;
+  };
+
+  // Fixed holidays
+  addH(1, 1, '元日');
+  addH(2, 11, '建国記念の日');
+  addH(2, 23, '天皇誕生日');
+  addH(4, 29, '昭和の日');
+  addH(5, 3, '憲法記念日');
+  addH(5, 4, 'みどりの日');
+  addH(5, 5, 'こどもの日');
+  addH(8, 11, '山の日');
+  addH(11, 3, '文化の日');
+  addH(11, 23, '勤労感謝の日');
+
+  // Happy Monday holidays
+  const seijin = nthWeekday(year, 1, 1, 2); // 2nd Monday Jan
+  addH(1, seijin.getDate(), '成人の日');
+
+  const umi = nthWeekday(year, 7, 1, 3); // 3rd Monday Jul
+  addH(7, umi.getDate(), '海の日');
+
+  const keirou = nthWeekday(year, 9, 1, 3); // 3rd Monday Sep
+  addH(9, keirou.getDate(), '敬老の日');
+
+  const taiiku = nthWeekday(year, 10, 1, 2); // 2nd Monday Oct
+  addH(10, taiiku.getDate(), 'スポーツの日');
+
+  // Equinox days
+  const ve = vernalEquinox(year);
+  if (ve) addH(3, ve.getDate(), '春分の日');
+
+  const ae = autumnalEquinox(year);
+  if (ae) addH(9, ae.getDate(), '秋分の日');
+
+  // Substitute holidays (振替休日): if a holiday falls on Sunday, next Monday is a holiday
+  const baseKeys = Object.keys(holidays);
+  for (const key of baseKeys) {
+    const d = new Date(key + 'T00:00:00');
+    if (d.getDay() === 0) { // Sunday
+      let next = new Date(d);
+      next.setDate(next.getDate() + 1);
+      let nextKey = dateKey(next);
+      while (holidays[nextKey]) {
+        next.setDate(next.getDate() + 1);
+        nextKey = dateKey(next);
+      }
+      holidays[nextKey] = '振替休日';
+    }
+  }
+
+  // Sandwich day (国民の休日): weekday between two holidays
+  for (const key of Object.keys(holidays)) {
+    const d = new Date(key + 'T00:00:00');
+    const next2 = new Date(d);
+    next2.setDate(next2.getDate() + 2);
+    const next2Key = dateKey(next2);
+    if (holidays[next2Key]) {
+      const mid = new Date(d);
+      mid.setDate(mid.getDate() + 1);
+      const midKey = dateKey(mid);
+      if (!holidays[midKey] && mid.getDay() !== 0 && mid.getDay() !== 6) {
+        holidays[midKey] = '国民の休日';
+      }
+    }
+  }
+
+  return holidays;
+}
+
+// Cache holidays per year
+const holidayCache = {};
+function getHoliday(d) {
+  const y = d.getFullYear();
+  if (!holidayCache[y]) holidayCache[y] = getJapaneseHolidays(y);
+  return holidayCache[y][dateKey(d)] || null;
+}
+
+let currentWeekStart = getMonday(new Date());
+let tasks = loadTasks();
+let dragState = null;
+
+function getMonday(d) {
+  const date = new Date(d);
+  const day = date.getDay();
+  const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+  date.setDate(diff); date.setHours(0,0,0,0);
+  return date;
+}
+
+function dateKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function loadTasks() {
+  try { return JSON.parse(localStorage.getItem('notion_weekly_tasks') || '{}'); }
+  catch { return {}; }
+}
+
+function saveTasks() { localStorage.setItem('notion_weekly_tasks', JSON.stringify(tasks)); }
+
+function navigate(dir) {
+  currentWeekStart = new Date(currentWeekStart);
+  currentWeekStart.setDate(currentWeekStart.getDate() + dir * 7);
+  render();
+}
+
+function goToday() { currentWeekStart = getMonday(new Date()); render(); }
+
+function isToday(d) {
+  const t = new Date();
+  return d.getFullYear()===t.getFullYear() && d.getMonth()===t.getMonth() && d.getDate()===t.getDate();
+}
+
+function toggleTask(key, idx) {
+  if(tasks[key]?.[idx]) { tasks[key][idx].done = !tasks[key][idx].done; saveTasks(); render(); }
+}
+
+function deleteTask(key, idx) {
+  if(tasks[key]) {
+    tasks[key].splice(idx, 1);
+    if(!tasks[key].length) delete tasks[key];
+    saveTasks(); render();
+  }
+}
+
+function addTask(key) {
+  if(!tasks[key]) tasks[key] = [];
+  const id = Date.now();
+  tasks[key].push({ id, text: '', done: false });
+  saveTasks(); render();
+  setTimeout(() => {
+    const el = document.querySelector(`[data-task-id="${id}"] .task-text`);
+    if(el) el.focus();
+  }, 50);
+}
+
+function updateTaskText(key, idx, text) {
+  if(tasks[key]?.[idx]) { tasks[key][idx].text = text; saveTasks(); }
+}
+
+function handleTaskKeydown(e, key, idx) {
+  if(e.key === 'Enter') { e.preventDefault(); addTask(key); }
+  if(e.key === 'Backspace' && tasks[key][idx].text === '') { e.preventDefault(); deleteTask(key, idx); }
+}
+
+// ── Drag & Drop ──
+
+function onDragStart(e, key, idx) {
+  dragState = { sourceKey: key, taskIdx: idx, taskData: { ...tasks[key][idx] } };
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', '');
+  requestAnimationFrame(() => {
+    const el = e.target.closest('.task-item');
+    if(el) el.classList.add('dragging');
+  });
+}
+
+function onDragEnd() {
+  dragState = null;
+  document.querySelectorAll('.dragging').forEach(el => el.classList.remove('dragging'));
+  document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+  document.querySelectorAll('.drop-above,.drop-below').forEach(el => el.classList.remove('drop-above','drop-below'));
+}
+
+function onColDragOver(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  const col = e.target.closest('.day-column');
+  if(col) {
+    document.querySelectorAll('.drag-over').forEach(el => { if(el !== col) el.classList.remove('drag-over'); });
+    col.classList.add('drag-over');
+  }
+  // Drop position indicator
+  document.querySelectorAll('.drop-above,.drop-below').forEach(el => el.classList.remove('drop-above','drop-below'));
+  const taskItem = e.target.closest('.task-item');
+  if(taskItem) {
+    const rect = taskItem.getBoundingClientRect();
+    taskItem.classList.add(e.clientY < rect.top + rect.height / 2 ? 'drop-above' : 'drop-below');
+  }
+}
+
+function onColDragLeave(e) {
+  const col = e.target.closest('.day-column');
+  if(col && !col.contains(e.relatedTarget)) col.classList.remove('drag-over');
+}
+
+function onColDrop(e, targetKey) {
+  e.preventDefault();
+  if(!dragState) return;
+
+  const { sourceKey, taskIdx, taskData } = dragState;
+
+  // Determine drop index
+  let dropIdx = (tasks[targetKey] || []).length;
+  const taskItem = e.target.closest('.task-item');
+  if(taskItem) {
+    const ti = parseInt(taskItem.dataset.taskIdx, 10);
+    const rect = taskItem.getBoundingClientRect();
+    dropIdx = e.clientY < rect.top + rect.height / 2 ? ti : ti + 1;
+  }
+
+  // Remove from source
+  if(tasks[sourceKey]) {
+    tasks[sourceKey].splice(taskIdx, 1);
+    if(!tasks[sourceKey].length) delete tasks[sourceKey];
+  }
+
+  // Adjust if same day
+  if(sourceKey === targetKey && taskIdx < dropIdx) dropIdx--;
+
+  // Insert into target
+  if(!tasks[targetKey]) tasks[targetKey] = [];
+  tasks[targetKey].splice(dropIdx, 0, taskData);
+
+  saveTasks();
+  dragState = null;
+  render();
+}
+
+// ── Render ──
+
+function render() {
+  const grid = document.getElementById('weekGrid');
+  const weekendGrid = document.getElementById('weekendGrid');
+  let totalTasks = 0, doneTasks = 0;
+  let weekdayHtml = '';
+  let weekendHtml = '';
+
+  const weekEnd = new Date(currentWeekStart);
+  weekEnd.setDate(weekEnd.getDate() + 6);
+  document.getElementById('weekLabel').textContent =
+    `${MONTHS_EN[currentWeekStart.getMonth()]} ${currentWeekStart.getDate()} – ${MONTHS_EN[weekEnd.getMonth()]} ${weekEnd.getDate()}, ${weekEnd.getFullYear()}`;
+
+  for(let i = 0; i < 7; i++) {
+    const d = new Date(currentWeekStart);
+    d.setDate(d.getDate() + i);
+    const key = dateKey(d);
+    const dayTasks = tasks[key] || [];
+    const isTodayFlag = isToday(d);
+    const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+    const holiday = getHoliday(d);
+
+    totalTasks += dayTasks.length;
+    doneTasks += dayTasks.filter(t => t.done).length;
+
+    let cls = 'day-column';
+    if(isTodayFlag) cls += ' is-today';
+    if(isWeekend) cls += ' is-weekend';
+    if(holiday) cls += ' is-holiday';
+
+    let col = `<div class="${cls}"
+      ondragover="onColDragOver(event)"
+      ondragleave="onColDragLeave(event)"
+      ondrop="onColDrop(event,'${key}')">
+      <div class="day-header">
+        <div class="day-name">${DAY_NAMES_JP[d.getDay()]}</div>
+        <div class="day-number">${d.getDate()}</div>
+        ${holiday ? `<div class="holiday-label">${holiday}</div>` : ''}
+      </div>
+      <div class="task-list">`;
+
+    dayTasks.forEach((task, idx) => {
+      col += `<div class="task-item" draggable="true" data-task-id="${task.id}" data-task-idx="${idx}"
+        ondragstart="onDragStart(event,'${key}',${idx})"
+        ondragend="onDragEnd()">
+        <div class="drag-handle">
+          <svg viewBox="0 0 8 12" fill="currentColor"><circle cx="2" cy="1.5" r="1"/><circle cx="6" cy="1.5" r="1"/><circle cx="2" cy="6" r="1"/><circle cx="6" cy="6" r="1"/><circle cx="2" cy="10.5" r="1"/><circle cx="6" cy="10.5" r="1"/></svg>
+        </div>
+        <div class="task-checkbox ${task.done?'checked':''}" onclick="toggleTask('${key}',${idx})">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+        </div>
+        <div class="task-text ${task.done?'done':''}" contenteditable="true"
+          oninput="updateTaskText('${key}',${idx},this.textContent)"
+          onkeydown="handleTaskKeydown(event,'${key}',${idx})">${task.text}</div>
+        <button class="task-delete" onclick="deleteTask('${key}',${idx})" title="削除">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>`;
+    });
+
+    col += `<button class="add-task-btn" onclick="addTask('${key}')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        New
+      </button>
+      </div></div>`;
+
+    if(isWeekend) {
+      weekendHtml += col;
+    } else {
+      weekdayHtml += col;
+    }
+  }
+
+  grid.innerHTML = weekdayHtml;
+  weekendGrid.innerHTML = weekendHtml;
+
+  const pct = totalTasks > 0 ? Math.round(doneTasks/totalTasks*100) : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressText').textContent = totalTasks > 0
+    ? `${doneTasks}/${totalTasks} done (${pct}%)`
+    : 'No tasks yet';
+}
+
+render();
+</script>
+</body>
+</html>
